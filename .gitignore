@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.log
+uploads/
+scratch/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
