@@ -43,8 +43,8 @@ export class EmployeeService {
     return this.employeeRepo.delete(ids);
   }
 
-  async getTodayEvents() {
-    const employees = await this.findAll();
+  async getTodayEvents(customEmployees?: any[]) {
+    const employees = customEmployees || await this.findAll();
     const today = new Date();
     const todayMD = `${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
@@ -83,6 +83,52 @@ export class EmployeeService {
           data: { years },
         });
       }
+
+      if (emp.benefitsDate) {
+        const benDate = new Date(emp.benefitsDate);
+        const benMD = `${String(benDate.getMonth() + 1).padStart(2, '0')}-${String(benDate.getDate()).padStart(2, '0')}`;
+        if (benMD === todayMD) {
+          events.push({
+            employeeId: emp.id,
+            name: emp.name,
+            email: emp.email,
+            photoUrl: emp.photoUrl,
+            type: 'benefits',
+            data: {},
+          });
+        }
+      }
+
+      if (emp.trainingDate) {
+        const trDate = new Date(emp.trainingDate);
+        const trMD = `${String(trDate.getMonth() + 1).padStart(2, '0')}-${String(trDate.getDate()).padStart(2, '0')}`;
+        if (trMD === todayMD) {
+          events.push({
+            employeeId: emp.id,
+            name: emp.name,
+            email: emp.email,
+            photoUrl: emp.photoUrl,
+            type: 'training',
+            data: {},
+          });
+        }
+      }
+
+      if (emp.customEventDate) {
+        const custDate = new Date(emp.customEventDate);
+        const custMD = `${String(custDate.getMonth() + 1).padStart(2, '0')}-${String(custDate.getDate()).padStart(2, '0')}`;
+        if (custMD === todayMD) {
+          events.push({
+            employeeId: emp.id,
+            name: emp.name,
+            email: emp.email,
+            photoUrl: emp.photoUrl,
+            type: 'custom',
+            eventName: emp.customEventName || 'Custom Event',
+            data: { eventName: emp.customEventName || 'Custom Event' },
+          });
+        }
+      }
     }
 
     return events;
@@ -108,6 +154,10 @@ export class EmployeeService {
           email: parsed.email,
           dob: this.parseExcelDate(parsed.rawDob).toISOString().split('T')[0],
           doj: this.parseExcelDate(parsed.rawDoj).toISOString().split('T')[0],
+          benefitsDate: parsed.benefitsDate ? new Date(parsed.benefitsDate).toISOString().split('T')[0] : null,
+          trainingDate: parsed.trainingDate ? new Date(parsed.trainingDate).toISOString().split('T')[0] : null,
+          customEventDate: parsed.customEventDate ? new Date(parsed.customEventDate).toISOString().split('T')[0] : null,
+          customEventName: parsed.customEventName || null,
           valid: true,
           exists: !!existing,
           action: existing ? 'update' : 'add',
@@ -119,6 +169,10 @@ export class EmployeeService {
           email: parsed.email || '',
           dob: '',
           doj: '',
+          benefitsDate: null,
+          trainingDate: null,
+          customEventDate: null,
+          customEventName: null,
           valid: false,
           error: parsed.error,
           action: 'skip',
@@ -196,7 +250,18 @@ export class EmployeeService {
     return this.processExcel(fakeFile);
   }
 
-  private normalizeRow(rawRow: any): { valid: boolean; name?: string; email?: string; rawDob?: any; rawDoj?: any; error?: string } {
+  private normalizeRow(rawRow: any): { 
+    valid: boolean; 
+    name?: string; 
+    email?: string; 
+    rawDob?: any; 
+    rawDoj?: any; 
+    benefitsDate?: Date | null;
+    trainingDate?: Date | null;
+    customEventDate?: Date | null;
+    customEventName?: string | null;
+    error?: string 
+  } {
     const row: any = {};
     Object.keys(rawRow).forEach(key => {
       const normalizedKey = key.toLowerCase().replace(/[^a-z]/g, '');
@@ -207,6 +272,12 @@ export class EmployeeService {
     const email = row.email || row.emailid || row.workemail || row.personalemail;
     const dob = row.dob || row.dateofbirth || row.birthday || row.birthdate;
     const doj = row.doj || row.dateofjoining || row.joiningdate || row.hiredate;
+    
+    // Optional Reminder Fields
+    const benefits = row.benefits || row.benefitsreminder || row.benefitsdate;
+    const training = row.training || row.trainingreminder || row.trainingdate;
+    const customEvent = row.customevent || row.customeventdate || row.eventdate || row.customdate;
+    const customEventName = row.customeventname || row.eventname || row.customname;
 
     if (!name || !email || !dob || !doj) {
       return {
@@ -217,20 +288,72 @@ export class EmployeeService {
       };
     }
 
+    const parsedDob = this.parseExcelDate(dob);
+    if (!parsedDob) {
+      return {
+        valid: false,
+        name: String(name).trim(),
+        email: String(email).trim().toLowerCase(),
+        error: `Invalid Date of Birth format: "${dob}"`,
+      };
+    }
+
+    const parsedDoj = this.parseExcelDate(doj);
+    if (!parsedDoj) {
+      return {
+        valid: false,
+        name: String(name).trim(),
+        email: String(email).trim().toLowerCase(),
+        error: `Invalid Date of Joining format: "${doj}"`,
+      };
+    }
+
+    // Parse optional fields
+    const parsedBenefits = benefits ? this.parseExcelDate(benefits) : null;
+    const parsedTraining = training ? this.parseExcelDate(training) : null;
+    const parsedCustomEvent = customEvent ? this.parseExcelDate(customEvent) : null;
+
     return {
       valid: true,
       name: String(name).trim(),
       email: String(email).trim().toLowerCase(),
       rawDob: dob,
       rawDoj: doj,
+      benefitsDate: parsedBenefits,
+      trainingDate: parsedTraining,
+      customEventDate: parsedCustomEvent,
+      customEventName: customEventName ? String(customEventName).trim() : null,
     };
   }
 
-  private parseExcelDate(date: any): Date {
+  private parseExcelDate(date: any): Date | null {
+    if (date === undefined || date === null || date === '') {
+      return null;
+    }
+
+    let d: Date;
     if (typeof date === 'number') {
       // Excel serial date to JS date
-      return new Date((date - 25569) * 86400 * 1000);
+      d = new Date((date - 25569) * 86400 * 1000);
+    } else {
+      // Try parsing standard formats
+      d = new Date(date);
+      // Fallback for formats like DD/MM/YYYY or DD-MM-YYYY
+      if (isNaN(d.getTime()) && typeof date === 'string') {
+        const parts = date.split(/[-/]/);
+        if (parts.length === 3) {
+          // Assume DD-MM-YYYY or YYYY-MM-DD
+          if (parts[0].length === 4) {
+            // YYYY-MM-DD
+            d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+          } else if (parts[2].length === 4) {
+            // DD-MM-YYYY
+            d = new Date(parseInt(parts[2], 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
+          }
+        }
+      }
     }
-    return new Date(date);
+
+    return isNaN(d.getTime()) ? null : d;
   }
 }

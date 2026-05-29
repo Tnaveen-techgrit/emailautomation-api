@@ -9,7 +9,7 @@ export class Template {
   name: string;
 
   @Column()
-  type: 'birthday' | 'anniversary';
+  type: 'birthday' | 'anniversary' | 'benefits' | 'training' | 'custom';
 
   @Column()
   subject: string;

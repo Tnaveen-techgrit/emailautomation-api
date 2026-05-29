@@ -7,12 +7,14 @@ import { EmployeeModule } from '../employee/employee.module';
 import { EmailModule } from '../email/email.module';
 import { TemplateModule } from '../template/template.module';
 import { SystemSetting } from '../email/entities/system-setting.entity';
+import { MicrosoftModule } from '../microsoft/microsoft.module';
 
 @Module({
   imports: [
     EmployeeModule, 
     EmailModule, 
     TemplateModule,
+    MicrosoftModule,
     TypeOrmModule.forFeature([SystemSetting])
   ],
   providers: [AutomationService, OpenRouterService],

@@ -4,8 +4,8 @@ export class CreateTemplateDto {
   @IsString()
   name: string;
 
-  @IsEnum(['birthday', 'anniversary'])
-  type: 'birthday' | 'anniversary';
+  @IsEnum(['birthday', 'anniversary', 'benefits', 'training', 'custom'])
+  type: 'birthday' | 'anniversary' | 'benefits' | 'training' | 'custom';
 
   @IsString()
   subject: string;
