@@ -69,7 +69,7 @@ export class MicrosoftService {
     return (
       this.configService.get<string>('MICROSOFT_REDIRECT_URI') ||
       this.configService.get<string>('MS_REDIRECT_URI') ||
-      'http://localhost:3001/microsoft/callback'
+      'http://localhost:8000/api/integrations/microsoft/callback'
     ).trim();
   }
 
@@ -271,5 +271,12 @@ export class MicrosoftService {
       this.logger.error('Failed to download file:', error.response?.data || error.message);
       throw new Error('Failed to download file from OneDrive');
     }
+  }
+
+  async findEmployeeDatesFile(): Promise<any | null> {
+    // Deprecated: automatic search for "employee dates" removed.
+    // Keep method for backward compatibility but return null so callers don't rely on auto-discovery.
+    this.logger.warn('findEmployeeDatesFile() is deprecated and will always return null');
+    return null;
   }
 }
